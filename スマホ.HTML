@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>ケーブル許容電流アプリ</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#1166ff">
+  <link rel="apple-touch-icon" href="icon-192.png">
+
+  <style>
+    body{font-family:sans-serif;background:#f4f6f9;padding:12px}
+    h1{text-align:center}
+    .card{background:#fff;padding:14px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.1);margin-bottom:16px}
+    label{display:block;margin:8px 0 4px;font-weight:bold}
+    select,button{width:100%;padding:10px;margin-bottom:12px;border-radius:8px;border:1px solid #ccc;font-size:16px}
+    button{background:#0078d7;color:white;border:none;cursor:pointer}
+    button:hover{background:#005ea6}
+    .result{padding:12px;background:#eef;border-radius:8px;font-size:16px}
+  </style>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('service-worker.js');
+    }
+  </script>
+</head>
+<body>
+<h1>ケーブル許容電流サンプル</h1>
+<div class="card">
+  <label>ケーブル種類</label>
+  <select id="cableType"></select>
+  <label>サイズ (mm²)</label>
+  <select id="cableSize"></select>
+  <label>布設方法</label>
+  <select id="installMethod">
+    <option value="air">空気中布設</option>
+    <option value="pipe">管内布設</option>
+    <option value="earth">地中布設</option>
+  </select>
+  <label>管内条数（管内布設時のみ）</label>
+  <select id="pipeCount">
+    <option value="1">1条</option>
+    <option value="2">2条</option>
+    <option value="3">3条</option>
+    <option value="4">4条</option>
+  </select>
+  <button id="calcBtn">計算する</button>
+  <div class="result" id="result">条件を選んで「計算する」を押してください。</div>
+</div>
+
+<script>
+const DATA_SOURCE = {
+ IV:{"2.0":{air:23,pipe:21,earth:20},"5.5":{air:57,pipe:52,earth:50},"14":{air:105,pipe:96,earth:90},"60":{air:240,pipe:220,earth:210},"100":{air:330,pipe:300,earth:280},"150":{air:420,pipe:380,earth:360}},
+ VVF:{"2.0":{air:23,pipe:21,earth:20},"5.5":{air:57,pipe:52,earth:50},"14":{air:105,pipe:96,earth:90}},
+ VVR:{"5.5":{air:60,pipe:55,earth:52},"14":{air:110,pipe:100,earth:95},"60":{air:240,pipe:220,earth:210}},
+ CV:{"60":{air:240,pipe:220,earth:210},"100":{air:330,pipe:300,earth:280},"150":{air:420,pipe:380,earth:360},"250":{air:560,pipe:510,earth:480},"400":{air:730,pipe:660,earth:620},"600":{air:910,pipe:820,earth:780}},
+ CVT:{"100":{air:330,pipe:300,earth:280},"150":{air:420,pipe:380,earth:360},"250":{air:560,pipe:510,earth:480},"400":{air:730,pipe:660,earth:620},"600":{air:910,pipe:820,earth:780}}
+};
+const DERATE={pipeCount:{1:1.0,2:0.9,3:0.8,4:0.7}};
+const elType=document.getElementById('cableType');
+const elSize=document.getElementById('cableSize');
+const elMethod=document.getElementById('installMethod');
+const elCount=document.getElementById('pipeCount');
+const elRes=document.getElementById('result');
+const elBtn=document.getElementById('calcBtn');
+function initSelectors(){
+  elType.innerHTML='<option value=\"\">選択してください</option>'+Object.keys(DATA_SOURCE).map(k=>`<option value=\"${k}\">${k}</option>`).join('');
+  updateSizeOptions();
+}
+function updateSizeOptions(){
+  const t=elType.value;
+  elSize.innerHTML='';
+  if(!t || !DATA_SOURCE[t]) return;
+  elSize.innerHTML=Object.keys(DATA_SOURCE[t]).map(s=>`<option value=\"${s}\">${s} mm²</option>`).join('');
+}
+elType.addEventListener('change',updateSizeOptions);
+elBtn.addEventListener('click',()=>{
+  const type=elType.value; const size=elSize.value; const method=elMethod.value; const count=Number(elCount.value||1);
+  if(!type || !size){elRes.textContent='⚠ ケーブル種類とサイズを選択してください';return;}
+  const rec=DATA_SOURCE?.[type]?.[size];
+  if(!rec || typeof rec[method]!=='number'){elRes.textContent='選択条件のデータが見つかりません';return;}
+  let base=rec[method]; let factor=1.0; if(method==='pipe') factor*=(DERATE.pipeCount[count]??1.0);
+  const calc=Math.round(base*factor);
+  elRes.innerHTML=`基本許容電流: <b>${base} A</b><br>適用係数: <b>${factor.toFixed(2)}</b><br>→ 許容電流: <b style=\"color:blue\">${calc} A</b>`;
+});
+initSelectors();
+</script>
+</body>
+</html>
